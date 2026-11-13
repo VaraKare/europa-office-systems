@@ -11,7 +11,7 @@ export const metadata = pageMetadata({
 })
 
 // Update this date whenever the policy content changes.
-const LAST_UPDATED = '26 October 2026'
+const LAST_UPDATED = '13 November 2026'
 
 export default function PrivacyPage() {
   return (
@@ -33,16 +33,11 @@ export default function PrivacyPage() {
           </p>
 
           <h2>What we collect</h2>
-          <h3>When you send the call-back form</h3>
+          <h3>When you request a callback through WhatsApp</h3>
           <ul>
             <li>Your name and phone number.</li>
             <li>Your area or locality.</li>
             <li>The service you need and your description of the problem or requirement.</li>
-            <li>
-              Basic context about how you reached the site: the page you submitted from, the first page you visited, the
-              referring website and any campaign tags in the link (for example utm_source, or a Google Ads click
-              identifier). This helps us understand which adverts and pages bring enquiries.
-            </li>
           </ul>
           <p>We do not ask for your email address, home address, payment details or any government ID through this website.</p>
 
@@ -55,8 +50,7 @@ export default function PrivacyPage() {
           <h3>Technical data</h3>
           <p>
             Like most websites, our hosting provider automatically processes technical data such as your IP address and
-            browser type to deliver pages and protect the site from abuse. We use your IP address briefly to limit repeated
-            form submissions.
+            browser type to deliver pages and protect the site from abuse.
           </p>
 
           <h2>How we use your details</h2>
@@ -69,15 +63,15 @@ export default function PrivacyPage() {
 
           <h2>Consent</h2>
           <p>
-            The call-back form asks for your consent before it sends your details. You can withdraw consent at any time by
+            The callback form asks for your consent before opening WhatsApp with your details. You must tap Send in WhatsApp to deliver the request. You can withdraw consent at any time by
             contacting us. Withdrawing consent does not affect anything we did before you withdrew it.
           </p>
 
           <h2>Who receives your details</h2>
           <p>
-            Your enquiry is sent to {business.name} through our website hosting provider and the email or spreadsheet
-            service we use to receive enquiries. These providers process the data only to deliver that service. We may also
-            share details where the law requires it.
+            The callback form prepares a WhatsApp message to {business.name}. The details are included in the WhatsApp link
+            when you choose Continue to WhatsApp, and we receive the message after you tap Send. WhatsApp processes those
+            details under its own privacy policy. We may also share details where the law requires it.
           </p>
 
           <h2 id="cookies">Cookies and analytics</h2>
@@ -89,7 +83,7 @@ export default function PrivacyPage() {
           </p>
           <p>
             Your choice is stored in your browser so that we do not ask on every page. The site also keeps the campaign
-            context described above in your browser for the current visit only. You can change your choice at any time
+            context (such as campaign tags and the first page visited) in your browser for the current visit only. You can change your choice at any time
             with the <strong>Cookie settings</strong> link at the bottom of every page, when analytics are enabled, or by
             clearing your browser&apos;s site data.
           </p>

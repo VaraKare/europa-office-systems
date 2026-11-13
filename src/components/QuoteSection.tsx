@@ -15,7 +15,7 @@ type Props = {
 /** Call-back form with the faster options (call, WhatsApp) beside it. Anchor target: #callback */
 export function QuoteSection({
   heading = 'Request a call back',
-  intro = 'Leave your number and the problem. We will call you back.',
+  intro = 'Request a callback through WhatsApp. Tell us your area and what you need.',
   defaultCategory,
   formType,
   whatsappMessage,
@@ -31,7 +31,7 @@ export function QuoteSection({
           <p className="lede">{intro}</p>
         </div>
         <div className="quote-grid">
-          <QuoteForm defaultCategory={defaultCategory} formType={formType} whatsappMessage={whatsappMessage} />
+          <QuoteForm defaultCategory={defaultCategory} formType={formType} />
           <aside className="contact-list" aria-label="Faster ways to reach us">
             <div className="contact-card">
               <p className="label">Call now</p>

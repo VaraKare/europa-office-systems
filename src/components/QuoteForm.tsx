@@ -1,52 +1,27 @@
 'use client'
 
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { enquiryCategoryOptions } from '@/lib/services'
 import { LIMITS, validateEnquiry, type FieldErrors } from '@/lib/enquiry'
-import { readAttribution, track, trackLead } from '@/lib/analytics'
-import { business, telHref } from '@/lib/site'
-import { whatsappUrl } from '@/lib/whatsapp'
-
-type Status = 'idle' | 'submitting' | 'error'
+import { track } from '@/lib/analytics'
+import { business } from '@/lib/site'
+import { callbackWhatsappUrl } from '@/lib/whatsapp'
 
 type Props = {
   defaultCategory?: string
   /** Analytics label for where the form sits, e.g. "contact_page" */
   formType: string
-  whatsappMessage: string
 }
 
 const fieldOrder = ['name', 'phone', 'category', 'location', 'message', 'consent'] as const
 
-const serverMessages: Record<string, string> = {
-  not_configured:
-    'Online enquiries are not switched on yet, so your details have not been sent. Please call or WhatsApp us instead. Your details are still in the form.',
-  delivery_failed:
-    'We could not deliver your enquiry because of a problem on our side. Your details are still in the form. Please try again in a moment, or call or WhatsApp us.',
-  rate_limited: 'Too many enquiries have been sent from this connection. Please wait a few minutes, or call or WhatsApp us.',
-  spam_check:
-    'Your enquiry could not be sent because it was flagged by our spam check. Please wait a few seconds and try again, or call or WhatsApp us.',
-  network: 'We could not reach the server. Check your internet connection and try again, or call or WhatsApp us.',
-  generic: 'Something went wrong and your enquiry was not sent. Please try again, or call or WhatsApp us.',
-}
-
-export function QuoteForm({ defaultCategory = '', formType, whatsappMessage }: Props) {
-  const router = useRouter()
+export function QuoteForm({ defaultCategory = '', formType }: Props) {
   const uid = useId()
   const id = (name: string) => `${uid}-${name}`
   const formRef = useRef<HTMLFormElement>(null)
-  const alertRef = useRef<HTMLDivElement>(null)
-  const startedAt = useRef<number>(0)
   const started = useRef(false)
-  const [status, setStatus] = useState<Status>('idle')
   const [errors, setErrors] = useState<FieldErrors>({})
-  const [serverError, setServerError] = useState<string | null>(null)
-
-  useEffect(() => {
-    startedAt.current = Date.now()
-  }, [])
 
   function onFirstInteraction() {
     if (started.current) return
@@ -59,57 +34,24 @@ export function QuoteForm({ defaultCategory = '', formType, whatsappMessage }: P
     if (first) document.getElementById(id(first))?.focus()
   }
 
-  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    if (status === 'submitting') return
     const form = e.currentTarget
     const fd = new FormData(form)
     const values = Object.fromEntries(fd.entries()) as Record<string, string>
     const payload = { ...values, consent: fd.get('consent') === 'on' }
 
-    const { errors: clientErrors } = validateEnquiry(payload)
-    setServerError(null)
+    const { data, errors: clientErrors } = validateEnquiry(payload)
     if (Object.keys(clientErrors).length) {
       setErrors(clientErrors)
       focusFirstError(clientErrors)
       return
     }
     setErrors({})
-    setStatus('submitting')
-
-    let code = 'generic'
-    try {
-      const res = await fetch('/api/enquiry/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...payload,
-          elapsedMs: Date.now() - startedAt.current,
-          attribution: { ...readAttribution(), pagePath: window.location.pathname },
-        }),
-      })
-      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; id?: string; error?: string; fieldErrors?: FieldErrors }
-      if (res.ok && json.ok) {
-        // Server confirmed delivery: this is the only place a lead conversion is recorded.
-        trackLead({ form_type: formType, product_category: values.category || undefined }, json.id)
-        router.push('/thank-you/')
-        return
-      }
-      if (json.error === 'validation' && json.fieldErrors) {
-        setErrors(json.fieldErrors)
-        setStatus('idle')
-        focusFirstError(json.fieldErrors)
-        track('form_submission_error', { form_type: formType, error_type: 'validation' })
-        return
-      }
-      code = json.error && serverMessages[json.error] ? json.error : 'generic'
-    } catch {
-      code = 'network'
-    }
-    track('form_submission_error', { form_type: formType, error_type: code })
-    setServerError(code)
-    setStatus('error')
-    requestAnimationFrame(() => alertRef.current?.focus())
+    if (!data) return
+    // Opening WhatsApp is intent only; delivery requires the customer to tap Send.
+    track('whatsapp_click', { form_type: formType, cta_location: 'callback_form', product_category: data.category })
+    window.location.assign(callbackWhatsappUrl(data))
   }
 
   const describedBy = (name: string, hint?: boolean) =>
@@ -123,7 +65,6 @@ export function QuoteForm({ defaultCategory = '', formType, whatsappMessage }: P
     ) : null
 
   const errorCount = Object.keys(errors).length
-  const submitting = status === 'submitting'
 
   return (
     <form
@@ -135,7 +76,7 @@ export function QuoteForm({ defaultCategory = '', formType, whatsappMessage }: P
       aria-describedby={id('intro')}
     >
       <p id={id('intro')} className="small muted">
-        Leave your number and we will call you back. We use these details only to reply to you.
+        Fill in your details, then continue to WhatsApp to send your callback request. We use these details only to reply to you.
       </p>
 
       {errorCount > 0 && (
@@ -150,28 +91,6 @@ export function QuoteForm({ defaultCategory = '', formType, whatsappMessage }: P
                 </li>
               ))}
           </ul>
-        </div>
-      )}
-
-      {serverError && (
-        <div className="alert alert-error" role="alert" tabIndex={-1} ref={alertRef}>
-          <h3>Your enquiry has not been sent</h3>
-          <p>{serverMessages[serverError]}</p>
-          <div className="btn-row">
-            <a
-              href={whatsappUrl(whatsappMessage)}
-              className="btn btn-wa"
-              target="_blank"
-              rel="noopener noreferrer"
-              data-track="whatsapp_click"
-              data-track-location="form_error"
-            >
-              WhatsApp us<span className="visually-hidden"> (opens in a new tab)</span>
-            </a>
-            <a href={telHref} className="btn btn-outline" data-track="phone_click" data-track-location="form_error">
-              Call {business.phone.display}
-            </a>
-          </div>
         </div>
       )}
 
@@ -293,11 +212,11 @@ export function QuoteForm({ defaultCategory = '', formType, whatsappMessage }: P
       </div>
 
       <div className="form-actions">
-        <button type="submit" className="btn btn-call btn-lg" disabled={submitting} aria-disabled={submitting}>
-          {submitting ? 'Sending…' : status === 'error' ? 'Try sending again' : 'Request call back'}
+        <button type="submit" className="btn btn-wa btn-lg">
+          Continue to WhatsApp
         </button>
         <p className="small muted" aria-live="polite" style={{ margin: 0 }}>
-          {submitting ? 'Sending your enquiry…' : ''}
+          WhatsApp opens with your details filled in. Tap Send there to deliver your request.
         </p>
       </div>
     </form>
