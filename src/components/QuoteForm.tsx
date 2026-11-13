@@ -88,10 +88,10 @@ export function QuoteForm({ defaultCategory = '', formType, whatsappMessage }: P
           attribution: { ...readAttribution(), pagePath: window.location.pathname },
         }),
       })
-      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; fieldErrors?: FieldErrors }
+      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; id?: string; error?: string; fieldErrors?: FieldErrors }
       if (res.ok && json.ok) {
         // Server confirmed delivery: this is the only place a lead conversion is recorded.
-        trackLead({ form_type: formType, product_category: values.category || undefined })
+        trackLead({ form_type: formType, product_category: values.category || undefined }, json.id)
         router.push('/thank-you/')
         return
       }

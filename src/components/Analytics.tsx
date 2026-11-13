@@ -8,6 +8,7 @@ import {
   loadGoogleTags,
   readConsent,
   storeConsent,
+  setMeasurementConsent,
   track,
   type EventName,
 } from '@/lib/analytics'
@@ -59,6 +60,7 @@ export function Analytics() {
 
   function choose(choice: 'granted' | 'denied') {
     storeConsent(choice)
+    setMeasurementConsent(choice)
     setShowBanner(false)
     if (choice === 'granted') loadGoogleTags()
     else if (window.gtag) {

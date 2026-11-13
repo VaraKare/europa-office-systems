@@ -13,6 +13,8 @@ export const analyticsConfig = {
   adsId: process.env.NEXT_PUBLIC_GOOGLE_ADS_ID || '',
   adsLeadLabel: process.env.NEXT_PUBLIC_GOOGLE_ADS_LEAD_CONVERSION_LABEL || '',
   adsCallLabel: process.env.NEXT_PUBLIC_GOOGLE_ADS_CALL_CONVERSION_LABEL || '',
+  adsPhoneClickLabel: process.env.NEXT_PUBLIC_GOOGLE_ADS_PHONE_CLICK_CONVERSION_LABEL || '',
+  adsWhatsappClickLabel: process.env.NEXT_PUBLIC_GOOGLE_ADS_WHATSAPP_CLICK_CONVERSION_LABEL || '',
 }
 
 export const analyticsEnabled = Boolean(analyticsConfig.ga4Id || analyticsConfig.adsId)
@@ -66,9 +68,24 @@ export function storeConsent(choice: ConsentChoice) {
 }
 
 let loaded = false
+let measurementAllowed = false
+const measuredLeads = new Set<string>()
+
+/** Also supports a page-only consent choice when browser storage is unavailable. */
+export function setMeasurementConsent(choice: ConsentChoice) {
+  measurementAllowed = choice === 'granted'
+}
 
 export function loadGoogleTags() {
-  if (loaded || !analyticsEnabled || typeof window === 'undefined') return
+  if (!analyticsEnabled || typeof window === 'undefined') return
+  if (loaded) {
+    measurementAllowed = true
+    window.gtag?.('consent', 'update', {
+      ad_storage: 'granted', ad_user_data: 'granted', analytics_storage: 'granted',
+    })
+    return
+  }
+  measurementAllowed = true
   loaded = true
   const primaryId = analyticsConfig.ga4Id || analyticsConfig.adsId
   window.dataLayer = window.dataLayer || []
@@ -101,20 +118,34 @@ export function loadGoogleTags() {
 }
 
 export function track(name: EventName, params: EventParams = {}) {
-  if (typeof window === 'undefined' || !window.gtag) return
+  if (typeof window === 'undefined' || !window.gtag || !measurementAllowed) return
   const attr = readAttribution()
   window.gtag('event', name, {
     page_path: window.location.pathname,
     campaign_source: attr.utm_source,
     ...params,
   })
+  const clickLabel = name === 'phone_click'
+    ? analyticsConfig.adsPhoneClickLabel
+    : name === 'whatsapp_click' ? analyticsConfig.adsWhatsappClickLabel : ''
+  if (analyticsConfig.adsId && clickLabel) {
+    window.gtag('event', 'conversion', {
+      send_to: `${analyticsConfig.adsId}/${clickLabel}`,
+    })
+  }
 }
 
-/** Call ONLY after the server has confirmed the enquiry was delivered. */
-export function trackLead(params: EventParams) {
+/** Call ONLY after the server has confirmed delivery, with its opaque enquiry ID. */
+export function trackLead(params: EventParams, enquiryId?: string) {
+  if (typeof window === 'undefined' || !window.gtag || !measurementAllowed) return
+  if (enquiryId && measuredLeads.has(enquiryId)) return
+  if (enquiryId) measuredLeads.add(enquiryId)
   track('generate_lead', params)
-  if (typeof window !== 'undefined' && window.gtag && analyticsConfig.adsId && analyticsConfig.adsLeadLabel) {
-    window.gtag('event', 'conversion', { send_to: `${analyticsConfig.adsId}/${analyticsConfig.adsLeadLabel}` })
+  if (analyticsConfig.adsId && analyticsConfig.adsLeadLabel) {
+    window.gtag('event', 'conversion', {
+      send_to: `${analyticsConfig.adsId}/${analyticsConfig.adsLeadLabel}`,
+      ...(enquiryId ? { transaction_id: enquiryId } : {}),
+    })
   }
 }
 
